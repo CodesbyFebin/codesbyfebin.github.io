@@ -65,15 +65,20 @@ for path,p in pages.items():
     for image in p.imgs:
         if 'alt' not in image:fail.append(f'{path}: missing image alt')
 ET.parse(DIST/'sitemap.xml')
-files=list(f for f in DIST.rglob('*') if f.is_file())
-size=sum(f.stat().st_size for f in files)
+raw_bytes_by_root = {}
+for file in DIST.rglob('*'):
+    if file.is_file():
+        root = file.relative_to(DIST).parts[0]
+        raw_bytes_by_root[root] = raw_bytes_by_root.get(root, 0) + file.stat().st_size
+raw_bytes_by_root = dict(sorted(raw_bytes_by_root.items(), key=lambda item: (-item[1], item[0])))
+size = sum(raw_bytes_by_root.values())
 css=sum(f.stat().st_size for f in (DIST/'assets/css').glob('*.css'))
 wordcount=sum(p['mainWords'] for p in primary)
 if size>=3_000_000:fail.append(f'Footprint {size} exceeds 3 MB')
 if css>=50_000:fail.append(f'CSS {css} exceeds 50 KB')
 if wordcount<15_000:fail.append(f'Primary content {wordcount} words falls short of 15,000')
 if len(json.loads((DIST/'data/projects.json').read_text())['projects'])<20:fail.append('Fewer than 20 repositories')
-report={'primaryPages':len(primary),'projectGuides':len(sitemap)-len(primary),'primaryMainWords':wordcount,'deployedBytes':size,'cssBytes':css,'pageMetrics':primary,'failures':fail,'method':'Words in main HTML, excluding scripts and styles. Includes source documentation, code, tables, headings, and visible callouts. Excludes navigation/footer and project-guide pages.'}
+report={'primaryPages':len(primary),'projectGuides':len(sitemap)-len(primary),'primaryMainWords':wordcount,'deployedBytes':size,'deployedBytesByRoot':raw_bytes_by_root,'cssBytes':css,'pageMetrics':primary,'failures':fail,'method':'Words in main HTML, excluding scripts and styles. Includes source documentation, code, tables, headings, and visible callouts. Excludes navigation/footer and project-guide pages.'}
 (ROOT/'validation-report.json').write_text(json.dumps(report,indent=2)+'\n')
 print(json.dumps(report,indent=2))
 if fail:raise SystemExit(1)

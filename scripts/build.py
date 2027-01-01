@@ -221,6 +221,22 @@ if dist.exists():shutil.rmtree(dist)
 dist.mkdir()
 for item in ['assets','projects','data','docs','blog','feeds']:
     shutil.copytree(ROOT/item,dist/item,ignore=shutil.ignore_patterns('*.ts','_config.yml','repository-snapshots.json','technical-sources.json'))
+# The archived docs and published blog still use directory-style routes.
+# Preserve their checked-in landing pages alongside the generated .html routes.
+legacy_routes = (
+    'about', 'contact', 'contributions', 'github', 'methodology',
+    'privacy', 'research', 'services', 'specifications', 'systems',
+)
+for route in legacy_routes:
+    source = ROOT / route / 'index.html'
+    target = dist / route / 'index.html'
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, target)
+
+# Links in existing pages refer to these resources at the site root.
+(dist / '.well-known').mkdir(exist_ok=True)
+shutil.copy2(ROOT / '.well-known' / 'security.txt', dist / '.well-known' / 'security.txt')
+shutil.copy2(ROOT / 'opensearch.xml', dist / 'opensearch.xml')
 for file in [x['path'] for x in urls if '/' not in x['path']]+['404.html','portfolio.html','sitemap.xml','sitemap.json','robots.txt','manifest.json','llms.txt','agents.json','agents.txt','.nojekyll','feed.xml']:
     shutil.copy2(ROOT/file,dist/file)
 print(f'Built {len(PAGES)} portfolio pages + {len(projects)} project guides. Static output: {dist}')
